@@ -1,35 +1,30 @@
 import os
 import sys
 import json
-import requests
 import pandas as pd
 import streamlit as st
 import matplotlib.pyplot as plt
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+here = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, here)
 from feats import BASE, INFO
+from predictor import predict_rows, meta
 
 st.set_page_config(page_title="ICU Sepsis Early Warning", layout="wide")
 st.title("ICU Sepsis Early Warning")
 st.caption("Research prototype trained on public PhysioNet/CinC 2019 data. Not for clinical use.")
 
-samples = json.load(open("samples.json"))
-meta = json.load(open("models/meta.json"))
-api = st.sidebar.text_input("API address", "http://127.0.0.1:8000")
+samples = json.load(open(os.path.join(here, "..", "samples.json")))
 icons = {"low": "🟢", "watch": "🟡", "medium": "🟠", "high": "🔴"}
 
 
 def render(rows, h, marker):
     try:
-        r = requests.post(api + "/predict", json={"rows": rows[:h]}, timeout=60)
-    except Exception:
-        st.error("Cannot reach the API. Start it with: uvicorn --app-dir src api:app")
-        return
-    if r.status_code != 200:
-        st.error(r.text)
+        out = predict_rows(rows[:h])
+    except ValueError as e:
+        st.error(str(e))
         return
 
-    out = r.json()
     last = out["latest"]
 
     c1, c2, c3, c4 = st.columns(4)

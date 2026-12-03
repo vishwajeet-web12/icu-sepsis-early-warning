@@ -1,6 +1,8 @@
 # ICU Sepsis Early Warning
 
-A machine-learning pipeline that estimates, hour by hour, the risk that an ICU patient is developing sepsis. It is trained on about 40,000 ICU stays from two hospital systems and validated on a **held-out second hospital** in both directions. It ships with a FastAPI backend and a Streamlit app where you can replay sample stays or upload your own file.
+**Live demo:** https://YOUR-APP-LINK
+
+A machine-learning pipeline that estimates, hour by hour, the risk that an ICU patient is developing sepsis. It is trained on about 40,000 ICU stays from two hospital systems and validated on a **held-out second hospital** in both directions. It ships with a Streamlit app where you can replay sample stays or upload your own file, and an optional FastAPI backend.
 
 > **Research prototype trained on public data. Not for clinical use.**
 
@@ -10,8 +12,8 @@ A machine-learning pipeline that estimates, hour by hour, the risk that an ICU p
 - **Cross-hospital AUROC of about 0.71 in both directions**, against about 0.58 for a qSOFA-style rule. Internal AUROC is about 0.80.
 - **XGBoost vs logistic regression, with patient-level bootstrap confidence intervals.** XGBoost is clearly better in one direction and not distinguishable in the other (see Results).
 - **Honest evaluation.** AUPRC against the base rate, calibration, subgroup checks, an ablation study, SHAP, and a limitations section.
-- **A leakage-style decision I acted on.** The best-scoring model leaned on ICU-hour and unit-type features, so the demo serves a version without them.
-- **End to end.** Feature pipeline, FastAPI endpoint with per-prediction SHAP explanations, and a Streamlit app with an upload tab.
+- **Interpretability-driven model choice.** The best-scoring model leaned on ICU-hour and unit-type features, so the demo serves a version without them.
+- **End to end.** Feature pipeline, an app with per-prediction SHAP explanations and an upload tab, and a FastAPI endpoint built on the same prediction code.
 
 ## Demo
 
@@ -48,7 +50,7 @@ Most lab values are missing most of the time (for example, lactate is 97% missin
 - 6-hour window statistics (mean, min, max, standard deviation, change over 6 hours) for the 8 vitals
 - Age, gender, ICU unit type, hours from hospital admission, hours in ICU
 
-All features use past information only. The batch feature code and the single-patient code used by the API are checked against each other (`src/check_feats.py`, 150 random patients, 0 mismatches).
+All features use past information only. The batch feature code and the single-patient code used by the app are checked against each other (`src/check_feats.py`, 150 random patients, 0 mismatches).
 
 **Demo model (110 features).** Drops ICU hour, unit type and hospital admission time. See "Why the demo model drops four features" below.
 
@@ -158,7 +160,7 @@ src/
   download_data.py   download the challenge data from the public S3 bucket
   load_data.py       merge all patient files into one table
   features.py        batch feature engineering
-  feats.py           same features for one patient (used by the API)
+  feats.py           same features for one patient (used at prediction time)
   check_feats.py     checks feats.py against features.py
   train.py           baseline models
   ablation.py        feature-group ablation
@@ -171,11 +173,14 @@ src/
   evaluate.py        bootstrap evaluation, A to B
   reverse.py         bootstrap evaluation, B to A
   make_samples.py    builds samples.json for the demo
-  api.py             FastAPI backend
-  app.py             Streamlit app
+  predictor.py       shared prediction code used by the app and the API
+  app.py             Streamlit app (runs predictions directly)
+  api.py             optional FastAPI backend that wraps predictor.py
 models/              demo model, calibrator, thresholds (plus *_full backups)
 figs/                figures used in this README
 samples.json         six demo patients from hospital B
+requirements.txt     minimal packages to run the app
+requirements-full.txt  every package used for the experiments
 ```
 
 ## Quick start
@@ -188,20 +193,23 @@ cd icu-sepsis-early-warning
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn --app-dir src api:app
-```
-
-In a second terminal (also with the venv activated):
-
-```
 streamlit run src\app.py
 ```
 
-Open http://localhost:8501. The API docs are at http://127.0.0.1:8000/docs.
+Open http://localhost:8501.
+
+The same prediction code is also available as an optional API:
+
+```
+pip install fastapi uvicorn
+uvicorn --app-dir src api:app
+```
+
+API docs are at http://127.0.0.1:8000/docs.
 
 ## Reproducing the experiments
 
-Run from the project folder, in this order:
+Install `requirements-full.txt` instead of `requirements.txt`, then run from the project folder, in this order:
 
 ```
 python src\download_data.py
