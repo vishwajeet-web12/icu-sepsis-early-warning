@@ -71,7 +71,6 @@ def plain_name(feature):
 st.set_page_config(page_title="ICU Sepsis Early Warning", page_icon="🩺", layout="wide")
 
 
-@st.cache_data
 def load_samples():
     with open(os.path.join(here, "..", "samples.json")) as fh:
         return json.load(fh)
