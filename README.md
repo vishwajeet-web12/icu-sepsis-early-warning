@@ -115,23 +115,23 @@ Raw model scores are not probabilities, because of class weighting. I calibrated
 
 ![calibration](figs/calibration.png)
 
-The calibrator for the demo model was refit the same way, but this analysis was not re-run for it.
+The calibrator for the demo model was refit the same way. Its average estimate is close to the observed rate on hospital A (2.07% against 2.14% per hour) and too low on hospital B (0.96% against 1.41%). The Brier scores above were not re-run for it.
 
 ### Subgroups (measured on the 114-feature model)
 
 AUROC by age group (under 40, 40 to 65, 65 and over): 0.828 to 0.831 on hospital A and 0.723 to 0.749 on hospital B. By gender code (0 and 1): 0.835 and 0.826 on A, 0.752 and 0.724 on B. The B gaps are about 0.03. These have no confidence intervals and were not tested for significance. The youngest group is small (379 validation patients on A).
 
-### Alert thresholds (measured on the 114-feature model)
+### Alert thresholds (demo model)
 
-Thresholds were set on hospital A so that 90%, 95% or 98% of non-septic hours stay below them.
+Thresholds were set on hospital A so that 90% (watch), 95% (medium) and 98% (high) of non-septic hours stay below them. The table shows the share of patients with at least one hour at or above each level, as calculated by `src/check_risk.py`. Hospital A figures are for the validation patients.
 
-| Threshold | Septic patients alerted (A / B) | Non-septic patients with any alert (A / B) |
+| Alert level | Septic patients alerted (A / B) | Non-septic patients with any alert (A / B) |
 |---|---|---|
-| 90% | 75% / 36% | 19.5% / 5.6% |
-| 95% | 50% / 20% | 5.8% / 0.8% |
-| 98% | 31% / 8% | 0.7% / 0.1% |
+| Watch | 73% / 36% | 23% / 8% |
+| Medium | 55% / 22% | 11% / 2.5% |
+| High | 35% / 11% | 3.7% / 0.4% |
 
-Thresholds chosen at one hospital do not carry over: scores sit lower at the other hospital, so far fewer alerts fire. I do not report alert lead time, because the offset between label start and clinical onset was not verified and the model relied partly on ICU-hour.
+Thresholds chosen at one hospital do not carry over: scores sit lower at the other hospital, so far fewer alerts fire. These figures count an alert at any hour of the stay, so they do not show how early it came. I do not report alert lead time, because the offset between label start and clinical onset was not verified.
 
 ## Limitations and ethics
 
@@ -161,16 +161,17 @@ src/
   explain.py         SHAP and feature-group comparison
   calib.py           calibration and subgroup analysis
   make_model.py      saves the 114-feature model, calibrator and thresholds
-  make_model2.py     saves the 110-feature demo model (backs up the first)
+  make_model12.py    saves the 110-feature demo model (backs up the first)
   evaluate.py        bootstrap evaluation, A to B
   reverse.py         bootstrap evaluation, B to A
   make_samples.py    builds samples.json for the demo
+  check_risk.py      per-patient alert rates and risk levels for the demo model
   predictor.py       shared prediction code used by the app and the API
   app.py             Streamlit app (runs predictions directly)
   api.py             optional FastAPI backend that wraps predictor.py
 models/              demo model, calibrator, thresholds (plus *_full backups)
 figs/                figures used in this README
-samples.json         six demo patients from hospital B
+samples.json         six demo patients from hospitals A and B
 requirements.txt     minimal packages to run the app
 requirements-full.txt  every package used for the experiments
 ```
@@ -214,10 +215,11 @@ python src\explain.py
 python src\clinical.py
 python src\calib.py
 python src\make_model.py
-python src\make_model2.py
+python src\make_model12.py
 python src\evaluate.py
 python src\reverse.py
 python src\make_samples.py
+python src\check_risk.py
 ```
 
 The download is tens of thousands of small files and takes a while. Data and intermediate tables go in `data/`, which is not committed.
